@@ -181,6 +181,8 @@ table.scorecard{width:100%;border-collapse:collapse;font-family:'DM Mono',monosp
 .row-tot td.lbl{color:var(--text-faint);font-size:.6rem;font-weight:500}
 .row-pts td{background:rgba(240,204,48,.07);height:25px;border-top:2px solid rgba(240,204,48,.2)}
 .row-pts td.lbl{color:var(--gold);font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:.05em}
+td.birdie-double{background:rgba(91,200,240,.12)!important;outline:1px solid rgba(91,200,240,.4);}
+.birdie-double-badge{display:inline-block;font-size:.52rem;color:var(--p0);font-family:'DM Mono',monospace;vertical-align:super;margin-left:2px;line-height:1}
 .row-run td{background:rgba(15,40,15,.7);height:23px;font-size:.63rem;border-top:1px solid rgba(255,255,255,.04)}
 .row-run td.lbl{color:var(--text-faint);font-size:.58rem;font-weight:500}
 td.par3{color:var(--p0)!important}td.par5{color:var(--p2)!important}
@@ -394,7 +396,8 @@ td.tot-carry{color:var(--gold)!important;font-weight:700;font-style:italic}
       <li>18 holes split into 3 segments of 6 with <strong>rotating partners</strong>. Pick First 6 teams now; Middle 6 teams after hole 6. Last 6 auto-fills.</li>
       <li><strong>Low Ball:</strong> Team with the best (lowest) net score wins 1 point.</li>
       <li><strong>Low Total:</strong> Team with the lowest combined net total wins 1 point.</li>
-      <li>If <strong>carryover</strong> is on for a point, a tie adds that point's value to the next hole's stake for that bet — carry resets within each 6-hole segment.</li>
+      <li>🐦 <strong>Birdie Doubler:</strong> If any player makes a gross birdie (or better) on a hole, the total dollar value at stake for that hole doubles — both Low Ball and Low Total.</li>
+      <li>If <strong>carryover</strong> is on for a point, a tie adds that point's value to the next hole's stake — carry resets within each 6-hole segment. Carry amounts are also doubled when a birdie is made.</li>
       <li>Net score: player gets −1 stroke on holes where their handicap ≥ hole's handicap index.</li>
       <li>Grand total = sum of all 3 segments. Each player splits their team's segment result equally.</li>
     </ul>
@@ -522,10 +525,11 @@ function setCarry(which,val){
 function updateCarryNote(){
   const note=document.getElementById('carryNote');if(!note)return;
   const lb=G.carryLB,tot=G.carryTOT;
-  if(!lb&&!tot) note.textContent='Each hole = 2 pts: 1 for Low Ball, 1 for Low Total. Ties push — no carryover.';
-  else if(lb&&tot) note.textContent='Ties on both Low Ball and Low Total carry to the next hole. Carry resets per segment.';
-  else if(lb) note.textContent='Low Ball ties carry to the next hole. Low Total ties push with no carryover.';
-  else note.textContent='Low Total ties carry to the next hole. Low Ball ties push with no carryover.';
+  const birdieNote=' 🐦 Birdies double all stakes.';
+  if(!lb&&!tot) note.textContent='Each hole = 2 pts: 1 for Low Ball, 1 for Low Total. Ties push — no carryover.'+birdieNote;
+  else if(lb&&tot) note.textContent='Ties on both Low Ball and Low Total carry to the next hole. Carry resets per segment.'+birdieNote;
+  else if(lb) note.textContent='Low Ball ties carry to the next hole. Low Total ties push with no carryover.'+birdieNote;
+  else note.textContent='Low Total ties carry to the next hole. Low Ball ties push with no carryover.'+birdieNote;
 }
 
 function syncCarryUI(){
@@ -977,37 +981,45 @@ function recalc(){
       const ptsEl=document.getElementById(`pts_${h}`),runEl=document.getElementById(`run_${h}`);
       if(allIn&&lbAv!==null&&lbBv!==null&&totAv!==null&&totBv!==null){
         const hBet=(G.holeBets&&G.holeBets[h]!=null)?G.holeBets[h]:G.bet;
-        // Effective bet for this hole per component = base + any carry
-        const lbEffective=hBet+carryLB$;
-        const totEffective=hBet+carryTOT$;
+
+        // Birdie double: any player scores birdie or better (gross ≤ par-1) → 2× both components
+        const anyBirdie=gross.some(s=>s!==null&&s<=par-1);
+        const birdieMultiplier=anyBirdie?2:1;
+
+        // Effective bet = (base + any carry) × birdie multiplier
+        const lbEffective=(hBet+carryLB$)*birdieMultiplier;
+        const totEffective=(hBet+carryTOT$)*birdieMultiplier;
         let hpA=0,hpB=0,dolA=0,dolB=0;
         // Low Ball
         if(lbWinA){hpA++;dolA+=lbEffective;carryLB$=0;}
         else if(lbWinB){hpB++;dolB+=lbEffective;carryLB$=0;}
-        else if(G.carryLB){carryLB$+=hBet;} // tie + carry on: accumulate
-        else{carryLB$=0;} // tie + carry off: push
+        else if(G.carryLB){carryLB$+=hBet*birdieMultiplier;} // tie: carry the (possibly doubled) amount
+        else{carryLB$=0;}
         // Low Total
         if(totWinA){hpA++;dolA+=totEffective;carryTOT$=0;}
         else if(totWinB){hpB++;dolB+=totEffective;carryTOT$=0;}
-        else if(G.carryTOT){carryTOT$+=hBet;}
+        else if(G.carryTOT){carryTOT$+=hBet*birdieMultiplier;}
         else{carryTOT$=0;}
         ptsA+=hpA;ptsB+=hpB;
         runA$+=dolA;runB$+=dolB;
-        // Pts label: show effective dollars won this hole
-        const holeDolNet=dolA-dolB;
+
+        // Pts label: show effective dollars + birdie badge
+        const birdieTag=anyBirdie?' 🐦×2':'';
         let ptsTxt,ptsCls='';
-        if(dolA>0&&dolB===0){ptsTxt=`A +$${dolA%1===0?dolA:dolA.toFixed(2)}`;ptsCls=PCLS[seg.teamA[0]];}
-        else if(dolB>0&&dolA===0){ptsTxt=`B +$${dolB%1===0?dolB:dolB.toFixed(2)}`;ptsCls=PCLS[seg.teamB[0]];}
-        else if(dolA>0&&dolB>0){ptsTxt='split';ptsCls='';}
+        if(dolA>0&&dolB===0){ptsTxt=`A +$${dolA%1===0?dolA:dolA.toFixed(2)}${birdieTag}`;ptsCls=PCLS[seg.teamA[0]];}
+        else if(dolB>0&&dolA===0){ptsTxt=`B +$${dolB%1===0?dolB:dolB.toFixed(2)}${birdieTag}`;ptsCls=PCLS[seg.teamB[0]];}
+        else if(dolA>0&&dolB>0){ptsTxt=`split${birdieTag}`;ptsCls='';}
         else{
-          // both 0 — show any pending carry
           const pending=[];
           if(G.carryLB&&carryLB$>0) pending.push(`LB→$${carryLB$}`);
           if(G.carryTOT&&carryTOT$>0) pending.push(`TOT→$${carryTOT$}`);
-          ptsTxt=pending.length?pending.join(' '):lbTie&&totTie?'both →':lbTie?'LB →':totTie?'TOT →':'—';
+          ptsTxt=pending.length?(pending.join(' ')+(anyBirdie?' 🐦×2':'')):lbTie&&totTie?'both →':lbTie?'LB →':totTie?'TOT →':'—';
           ptsCls='';
         }
-        if(ptsEl){ptsEl.textContent=ptsTxt;ptsEl.className=ptsCls;}
+        if(ptsEl){
+          ptsEl.textContent=ptsTxt;
+          ptsEl.className=(ptsCls+(anyBirdie?' birdie-double':'')).trim();
+        }
         const nr=runA$-runB$;
         if(runEl){
           const an=seg.teamA.map(i=>G.players[i].split(' ')[0]).join('/');
