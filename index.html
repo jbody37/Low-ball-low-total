@@ -1062,10 +1062,10 @@ function recalc(){
     const sapts=document.getElementById(`seg_apts_${si}`),sbpts=document.getElementById(`seg_bpts_${si}`);
     if(sapts)sapts.textContent=`${ptsA} pts`;if(sbpts)sbpts.textContent=`${ptsB} pts`;
 
-    // Per-player — split segment net equally within each team
+    // Per-player — each player wins/loses the full segment net amount
     const netSeg=runA$-runB$;
-    if(netSeg>0){seg.teamA.forEach(pi=>playerTotals[pi]+=netSeg/2);seg.teamB.forEach(pi=>playerTotals[pi]-=netSeg/2);}
-    else if(netSeg<0){seg.teamB.forEach(pi=>playerTotals[pi]+=Math.abs(netSeg)/2);seg.teamA.forEach(pi=>playerTotals[pi]-=Math.abs(netSeg)/2);}
+    if(netSeg>0){seg.teamA.forEach(pi=>playerTotals[pi]+=netSeg);seg.teamB.forEach(pi=>playerTotals[pi]-=netSeg);}
+    else if(netSeg<0){seg.teamB.forEach(pi=>playerTotals[pi]+=Math.abs(netSeg));seg.teamA.forEach(pi=>playerTotals[pi]-=Math.abs(netSeg));}
   }
 
   // Grand bar
