@@ -181,7 +181,7 @@ table.scorecard{width:100%;border-collapse:collapse;font-family:'DM Mono',monosp
 .row-tot td.lbl{color:var(--text-faint);font-size:.6rem;font-weight:500}
 .row-pts td{background:rgba(240,204,48,.07);height:25px;border-top:2px solid rgba(240,204,48,.2)}
 .row-pts td.lbl{color:var(--gold);font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:.05em}
-td.birdie-double{background:rgba(91,200,240,.12)!important;outline:1px solid rgba(91,200,240,.4);}
+td.birdie-double{background:rgba(91,200,240,.25)!important;color:var(--p0)!important;font-weight:700!important;}
 .birdie-double-badge{display:inline-block;font-size:.52rem;color:var(--p0);font-family:'DM Mono',monospace;vertical-align:super;margin-left:2px;line-height:1}
 .row-run td{background:rgba(15,40,15,.7);height:23px;font-size:.63rem;border-top:1px solid rgba(255,255,255,.04)}
 .row-run td.lbl{color:var(--text-faint);font-size:.58rem;font-weight:500}
@@ -928,6 +928,27 @@ function recalc(){
         if(s!==null){subG[pi]+=s;if(h<9){grossF9[pi]+=s;hasF9[pi]=true;}else{grossB9[pi]+=s;hasB9[pi]=true;}}
       });
 
+      // Birdie double: any player scores birdie or better (gross ≤ par-1) → 2× both components
+      // Detected from any score entered so far (not just when allIn)
+      const anyBirdie=gross.some(s=>s!==null&&s<=par-1);
+
+      // Highlight the BET row cell for this hole immediately when a birdie is detected
+      const betCell=document.getElementById(`bet_${h}`);
+      if(betCell){
+        if(anyBirdie){
+          betCell.style.background='rgba(91,200,240,.18)';
+          betCell.style.color='var(--p0)';
+          betCell.style.fontWeight='700';
+          const hb=(G.holeBets&&G.holeBets[h]!=null)?G.holeBets[h]:G.bet;
+          betCell.textContent=`×2`;
+        } else {
+          betCell.style.background='';
+          const hb=(G.holeBets&&G.holeBets[h]!=null)?G.holeBets[h]:G.bet;
+          betCell.textContent=`$${hb%1===0?hb:hb.toFixed(2)}`;
+          styleBetCell(betCell,hb);
+        }
+      }
+
       // Net cells
       const nets=gross.map((s,pi)=>nScore(s,G.playerHdcps[pi],hH));
       nets.forEach((ns,pi)=>{
@@ -982,8 +1003,6 @@ function recalc(){
       if(allIn&&lbAv!==null&&lbBv!==null&&totAv!==null&&totBv!==null){
         const hBet=(G.holeBets&&G.holeBets[h]!=null)?G.holeBets[h]:G.bet;
 
-        // Birdie double: any player scores birdie or better (gross ≤ par-1) → 2× both components
-        const anyBirdie=gross.some(s=>s!==null&&s<=par-1);
         const birdieMultiplier=anyBirdie?2:1;
 
         // Effective bet = (base + any carry) × birdie multiplier
